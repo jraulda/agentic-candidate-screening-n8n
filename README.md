@@ -1,8 +1,10 @@
-# Agentic Candidate Screening with n8n
+# Candidate screening with n8n and human review
 
-An auditable, privacy-aware multi-agent recruiting workflow built in n8n. The system receives candidate material, retrieves the authorized job context from a private knowledge base, evaluates eligibility and match quality, audits the evaluation with an independent AI supervisor, and routes sensitive decisions to a human reviewer.
+Which requirements does an application support, and what should the recruiter ask next? Seven n8n workflows check the evidence against a private job description, flag gaps and record how each recommendation was reached. A separate AI supervisor reviews the findings before the workflow applies the team's approval rules.
 
-This repository contains sanitized workflow exports for portfolio and educational use. It does **not** include any employer data, job description, candidate information, API credential, chat identifier, spreadsheet identifier, Data Table identifier, or private knowledge-base document.
+[Read the integration engineer case](docs/case-study.md) · [Inspect a sample application](#example-request) · [Set up the workflows](docs/setup.md)
+
+This reference project uses fictional examples. The public exports contain no employer records, real applications, credentials or private job descriptions. The workflow leaves hiring decisions and candidate communication to people.
 
 ## What the project demonstrates
 
@@ -34,15 +36,17 @@ LinkedIn messages and InMail are not scraped. A recruiter may add relevant, job-
 
 ```mermaid
 flowchart TD
-    A[Application Intake] --> B[Screening Orchestrator]
-    B --> C[Private Job Context RAG]
-    C --> D[Eligibility Worker]
-    D --> E[Match Scorecard Worker]
-    E --> F[AI Evaluation Supervisor]
-    F --> G{Governance Decision}
-    G -->|Approved and permitted| H[Audited Recommendation]
-    G -->|Uncertain or rejected| I[Human Review]
-    B -. failures .-> J[Error Handler]
+    A["Application intake"] --> B["Orchestrator and input checks"]
+    B --> C{"Authorized job context?"}
+    C -->|No| D["Stop and log missing context"]
+    C -->|Yes| E{"Must-haves supported?"}
+    E -->|Yes| F["Weighted scorecard"]
+    E -->|No| G["Eligibility finding"]
+    F --> H["Independent AI review"]
+    G --> H
+    H -->|Validated| I["Apply deployment policy"]
+    H -->|Flagged| J["Human review"]
+    B -.->|Execution failure| K["Error handler"]
 ```
 
 See [docs/architecture.md](docs/architecture.md) for the full decision flow.
@@ -51,13 +55,13 @@ See [docs/architecture.md](docs/architecture.md) for the full decision flow.
 
 | File | n8n workflow name | Purpose |
 | --- | --- | --- |
-| `application-intake.json` | Recruiting - Application Intake | Accepts and normalizes an application, creates trace and idempotency identifiers, returns HTTP 202, and dispatches asynchronous processing. |
-| `candidate-screening-orchestrator.json` | Recruiting - Candidate Screening Orchestrator | Applies security and budget guardrails, invokes workers, manages governance, persists audit records, and handles HITL. |
-| `job-context-rag-worker.json` | Recruiting - Job Context RAG Worker | Retrieves the authorized job requirements and rubric from a private vector store and validates source metadata. |
-| `eligibility-screening-worker.json` | Recruiting - Eligibility Screening Worker | Determines whether every must-have requirement is supported by candidate evidence. |
-| `match-scorecard-worker.json` | Recruiting - Match Scorecard Worker | Scores an eligible candidate against the authorized weighted rubric. |
-| `ai-evaluation-supervisor.json` | Recruiting - AI Evaluation Supervisor | Audits factual accuracy, evidence sufficiency, rubric consistency, and hallucination risk. |
-| `error-handler.json` | Recruiting - Error Handler | Marks failed requests and sends a controlled failure alert. |
+| [`application-intake.json`](workflows/application-intake.json) | Recruiting - Application Intake | Accepts and normalizes an application, creates trace and idempotency identifiers, returns HTTP 202, and dispatches asynchronous processing. |
+| [`candidate-screening-orchestrator.json`](workflows/candidate-screening-orchestrator.json) | Recruiting - Candidate Screening Orchestrator | Applies security and budget guardrails, invokes workers, manages governance, persists audit records, and handles HITL. |
+| [`job-context-rag-worker.json`](workflows/job-context-rag-worker.json) | Recruiting - Job Context RAG Worker | Retrieves the authorized job requirements and rubric from a private vector store and validates source metadata. |
+| [`eligibility-screening-worker.json`](workflows/eligibility-screening-worker.json) | Recruiting - Eligibility Screening Worker | Determines whether every must-have requirement is supported by candidate evidence. |
+| [`match-scorecard-worker.json`](workflows/match-scorecard-worker.json) | Recruiting - Match Scorecard Worker | Scores an eligible candidate against the authorized weighted rubric. |
+| [`ai-evaluation-supervisor.json`](workflows/ai-evaluation-supervisor.json) | Recruiting - AI Evaluation Supervisor | Audits factual accuracy, evidence sufficiency, rubric consistency, and hallucination risk. |
+| [`error-handler.json`](workflows/error-handler.json) | Recruiting - Error Handler | Marks failed requests and sends a controlled failure alert. |
 
 ## Quick start
 
@@ -104,11 +108,11 @@ Additional fictional payloads are available in `examples/`.
 The project is designed as decision support, not autonomous hiring software. It does not evaluate protected characteristics and should not be used as the sole basis for employment decisions.
 
 - Candidate content is treated as untrusted input.
-- PII is removed before model calls.
+- The workflow masks personal identifiers before model calls. Check the masking rules against your input formats.
 - Missing evidence is not treated as proof of a skill.
 - The RAG gate prevents evaluation without authorized job context.
 - The AI supervisor can freeze autonomy.
-- Uncertain, rejected, or policy-sensitive outcomes require human review.
+- Supervisor objections require human review. Other routes depend on the [deployment phase](docs/architecture.md#deployment-phases) and decision band.
 - The public version intentionally stops before contacting candidates or changing ATS records.
 
 ## Repository safety
@@ -123,5 +127,8 @@ See [SECURITY.md](SECURITY.md) before contributing workflow exports.
 
 ## Project status
 
-Portfolio-ready reference implementation. The workflow logic is based on a functioning n8n project, but the public exports require local credentials, private knowledge sources, Data Tables, and sub-workflow IDs before activation.
+The public exports are adapted from a working n8n project. They require local credentials, private knowledge sources, Data Tables, and sub-workflow IDs before activation.
 
+## More n8n projects by Raúl de Alba
+
+[Editorial operations](https://github.com/jraulda/seo-content-operations-n8n) · [SEO and AI visibility reporting](https://github.com/jraulda/seo-geo-automation-n8n) · [SEO outreach](https://github.com/jraulda/seo-outreach-automation-n8n)
